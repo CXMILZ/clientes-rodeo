@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Admin — Portal Clientes | Rodeo Studios</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <div class="brand-mark">RS</div>
+        <div class="brand-text">
+          <strong>Rodeo Studios · Admin</strong>
+          <span>Control de Carpetas, Claves y Descargas</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a href="index.html" class="btn btn-secondary btn-sm">Vista Cliente</a>
+        <button type="button" id="btnAdminLogout" class="btn btn-danger btn-sm" style="display: none;">Salir</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- LOGIN ADMIN -->
+    <section id="adminLoginSection" class="container-narrow">
+      <div class="hero-box">
+        <div class="hero-head">
+          <span class="eyebrow">Acceso Restringido</span>
+          <h1>Panel de Administración</h1>
+          <p>Ingresa tu clave de administrador.</p>
+        </div>
+        <form id="adminLoginForm" class="stack-form">
+          <div class="form-group">
+            <label for="adminPinInput">Clave de administrador</label>
+            <input type="password" id="adminPinInput" class="input" required />
+          </div>
+          <button type="submit" id="btnAdminLogin" class="btn btn-primary" style="width: 100%;">Entrar</button>
+        </form>
+        <p id="adminLoginError" style="color: #fca5a5; margin-top: 1rem; margin-bottom: 0; font-size: 0.85rem; text-align: center; display: none;"></p>
+      </div>
+    </section>
+
+    <!-- DASHBOARD ADMIN -->
+    <section id="adminDashboard" style="display: none;">
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Carpetas Activas</div>
+          <div class="kpi-value" id="kpiActive" style="color: var(--accent);">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Desactivadas / Vencidas</div>
+          <div class="kpi-value" id="kpiInactive" style="color: #fca5a5;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Clientes en BD Principal</div>
+          <div class="kpi-value" id="kpiClients">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Aperturas Totales</div>
+          <div class="kpi-value" id="kpiViews">0</div>
+        </div>
+      </div>
+
+      <!-- SINCRONIZACIÓN RAPIDA CON GITHUB + CLIENTE DE BD PRINCIPAL -->
+      <div class="card" style="margin-bottom: 1.5rem;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+          <div>
+            <h2 style="font-size: 1.1rem; font-weight: 800;">Sincronizar carpetas desde GitHub</h2>
+            <p style="font-size: 0.83rem; color: var(--text-secondary);">
+              Selecciona el cliente de la base principal y escribe el nombre exacto de su carpeta dentro de <code>Clientes/</code> en el repositorio.
+            </p>
+          </div>
+          <button type="button" id="btnOpenNewRuleModal" class="btn btn-primary btn-sm">+ Registrar carpeta manual</button>
+        </div>
+
+        <div class="form-grid" style="align-items: end;">
+          <div class="form-group">
+            <label for="mainClientSelect">Cliente en BD Principal</label>
+            <select id="mainClientSelect" class="select">
+              <option value="">Seleccionar cliente</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="syncFolderNameInput">Nombre exacto de la carpeta en Clientes/</label>
+            <input type="text" id="syncFolderNameInput" class="input" />
+          </div>
+
+          <div class="form-group full" style="flex-direction: row; justify-content: flex-end; gap: 0.65rem;">
+            <button type="button" id="btnRefreshAdmin" class="btn btn-secondary">Recargar</button>
+            <button type="button" id="btnSyncGithub" class="btn btn-primary">Detectar subcarpetas en Repo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILTROS Y TABLA DE CONTROL -->
+      <div class="card">
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <div class="form-group" style="min-width: 240px;">
+              <label for="adminSearchInput">Filtrar por cliente, ID o proyecto</label>
+              <input type="text" id="adminSearchInput" class="input" />
+            </div>
+            <div class="form-group" style="min-width: 190px;">
+              <label for="adminStatusFilter">Estado</label>
+              <select id="adminStatusFilter" class="select">
+                <option value="ALL">Todos</option>
+                <option value="ACTIVO">ACTIVO</option>
+                <option value="DESACTIVADO">DESACTIVADO</option>
+                <option value="VENCIDO_120D">VENCIDO_120D</option>
+              </select>
+            </div>
+          </div>
+          <div class="toolbar-right">
+            <span style="font-size: 0.8rem; color: var(--text-secondary);" id="repoInfoBadge"></span>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Acceso</th>
+                <th>Cliente / ID</th>
+                <th>Contraseña Asignada</th>
+                <th>Proyecto / Ruta Repo</th>
+                <th>Descarga Original</th>
+                <th>Plazo</th>
+                <th>Estado / Motivo</th>
+                <th>Vistas</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="adminFoldersBody">
+              <tr><td colspan="9" style="text-align:center; color: var(--text-secondary);">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL CREAR / EDITAR REGLA DE CARPETA -->
+  <div id="ruleModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="ruleModalTitle" style="font-size: 1.1rem; font-weight: 800;">Configurar Carpeta de Proyecto</h3>
+        <button type="button" id="closeRuleModalBtn" class="btn btn-secondary btn-sm">Cerrar</button>
+      </div>
+
+      <form id="ruleForm" class="form-grid">
+        <div class="form-group">
+          <label for="modalMainClient">Cliente en BD Principal</label>
+          <select id="modalMainClient" class="select">
+            <option value="">Seleccionar cliente</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="modalClientId">ID de Cliente *</label>
+          <input type="text" id="modalClientId" class="input" required />
+        </div>
+
+        <div class="form-group">
+          <label for="modalClientPassword">Contraseña de acceso del cliente *</label>
+          <input type="text" id="modalClientPassword" class="input" required />
+        </div>
+
+        <div class="form-group">
+          <label for="modalClientKey">Nombre de carpeta cliente en Repo *</label>
+          <input type="text" id="modalClientKey" class="input" required />
+        </div>
+
+        <div class="form-group">
+          <label for="modalProjectName">Nombre de subcarpeta de proyecto *</label>
+          <input type="text" id="modalProjectName" class="input" required />
+        </div>
+
+        <div class="form-group">
+          <label for="modalStatus">Estado de acceso</label>
+          <select id="modalStatus" class="select">
+            <option value="ACTIVO">ACTIVO</option>
+            <option value="DESACTIVADO">DESACTIVADO</option>
+            <option value="VENCIDO_120D">VENCIDO_120D</option>
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label for="modalFolderPath">Ruta completa en el repositorio *</label>
+          <input type="text" id="modalFolderPath" class="input" required />
+        </div>
+
+        <div class="form-group">
+          <label for="modalAllowDownload">Permitir descarga en calidad original</label>
+          <select id="modalAllowDownload" class="select">
+            <option value="SI">SI</option>
+            <option value="NO">NO</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="modalExpiresAt">Fecha de vencimiento</label>
+          <input type="date" id="modalExpiresAt" class="input" />
+        </div>
+
+        <div class="form-group full">
+          <label for="modalReason">Mensaje visible si está desactivado</label>
+          <input type="text" id="modalReason" class="input" />
+        </div>
+
+        <div class="form-group full" style="flex-direction: row; justify-content: flex-end; gap: 0.65rem; margin-top: 0.5rem;">
+          <button type="button" id="cancelRuleModalBtn" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" id="saveRuleBtn" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal de Clientes | Rodeo Studios</title>
+  <meta name="description" content="Consulta y descarga tus entregas audiovisuales, fotografías y piezas gráficas de Rodeo Studios." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <div class="brand-mark">RS</div>
+        <div class="brand-text">
+          <strong>Rodeo Studios</strong>
+          <span>Portal Privado de Entregas</span>
+        </div>
+      </a>
+      <div class="nav-actions">
+        <a href="https://rodeo.lat" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Ir a rodeo.lat</a>
+        <a href="admin.html" class="btn btn-secondary btn-sm">Admin</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ACCESO CLIENTE -->
+    <section id="accessSection" class="container-narrow">
+      <div class="hero-box">
+        <div class="hero-head">
+          <span class="eyebrow">Entrega Digital Segura</span>
+          <h1>Accede a tus entregas</h1>
+          <p>Ingresa el número de tu código de cliente y la contraseña asignada.</p>
+        </div>
+
+        <form id="clientSearchForm" class="stack-form">
+          <div class="form-group">
+            <label for="clientNumberInput">Número de cliente *</label>
+            <div class="prefix-field">
+              <span class="prefix-tag">CLI-</span>
+              <input
+                type="text"
+                id="clientNumberInput"
+                inputmode="numeric"
+                placeholder="Número asignado (ej. 099)"
+                autocomplete="off"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="clientPasswordInput">Contraseña de acceso *</label>
+            <input
+              type="password"
+              id="clientPasswordInput"
+              class="input"
+              placeholder="Contraseña asignada por Rodeo Studios"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="clientBrandInput">Nombre del negocio o marca (opcional)</label>
+            <input
+              type="text"
+              id="clientBrandInput"
+              class="input"
+              placeholder="Opcional"
+              autocomplete="off"
+            />
+          </div>
+
+          <button type="submit" id="btnSearchClient" class="btn btn-primary" style="width: 100%; margin-top: 0.35rem;">
+            Ver entregas
+          </button>
+        </form>
+
+        <p id="clientErrorMsg" style="color: #fca5a5; margin-top: 1rem; margin-bottom: 0; font-size: 0.86rem; text-align: center; display: none;"></p>
+      </div>
+    </section>
+
+    <!-- RESULTADOS DEL CLIENTE -->
+    <section id="portalResults" style="display: none;">
+      <div class="client-header">
+        <div>
+          <span class="badge badge-active" id="clientIdBadge">CLIENTE</span>
+          <h2 id="clientDisplayName" style="font-size: 1.65rem; font-weight: 800; margin-top: 0.35rem;">Nombre del Cliente</h2>
+          <p id="clientSubInfo" style="color: var(--text-secondary); font-size: 0.88rem;"></p>
+        </div>
+        <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+          <button type="button" id="btnChangeClient" class="btn btn-secondary btn-sm">Cerrar acceso</button>
+          <a id="btnWhatsappHelp" href="https://wa.me/573011466458" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Soporte WhatsApp</a>
+        </div>
+      </div>
+
+      <div id="foldersContainer"></div>
+    </section>
+  </main>
+
+  <!-- LIGHTBOX VISTA PREVIA -->
+  <div id="lightboxModal" class="modal-backdrop">
+    <div class="lightbox-content">
+      <div id="lightboxMedia"></div>
+      <div style="margin-top: 0.9rem; display: flex; justify-content: center; gap: 0.75rem; align-items: center;">
+        <span id="lightboxCaption" style="font-size: 0.85rem; color: var(--text-secondary);"></span>
+        <a id="lightboxDownloadBtn" href="#" download class="btn btn-primary btn-sm" style="display: none;">Descargar original</a>
+        <button type="button" id="closeLightboxBtn" class="btn btn-secondary btn-sm">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    Rodeo Studios · Acacías, Meta ·
+    <a href="https://rodeo.lat/terminos.html" target="_blank" rel="noopener">Términos y Política de Conservación</a>
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
