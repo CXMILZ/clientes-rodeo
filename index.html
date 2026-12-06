@@ -47,7 +47,6 @@
                 type="text"
                 id="clientNumberInput"
                 inputmode="numeric"
-                placeholder="Número asignado (ej. 099)"
                 autocomplete="off"
                 required
               />
@@ -60,7 +59,6 @@
               type="password"
               id="clientPasswordInput"
               class="input"
-              placeholder="Contraseña asignada por Rodeo Studios"
               autocomplete="current-password"
               required
             />
@@ -72,7 +70,6 @@
               type="text"
               id="clientBrandInput"
               class="input"
-              placeholder="Opcional"
               autocomplete="off"
             />
           </div>
@@ -86,12 +83,12 @@
       </div>
     </section>
 
-    <!-- RESULTADOS DEL CLIENTE -->
-    <section id="portalResults" style="display: none;">
+    <!-- VISTA DE CARPETAS DEL CLIENTE (NIVEL 1) -->
+    <section id="portalFoldersView" style="display: none;">
       <div class="client-header">
         <div>
           <span class="badge badge-active" id="clientIdBadge">CLIENTE</span>
-          <h2 id="clientDisplayName" style="font-size: 1.65rem; font-weight: 800; margin-top: 0.35rem;">Nombre del Cliente</h2>
+          <h2 id="clientDisplayName" style="font-size: 1.65rem; font-weight: 800; margin-top: 0.35rem;">Cliente</h2>
           <p id="clientSubInfo" style="color: var(--text-secondary); font-size: 0.88rem;"></p>
         </div>
         <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
@@ -100,7 +97,21 @@
         </div>
       </div>
 
-      <div id="foldersContainer"></div>
+      <div id="foldersListGrid" class="media-grid"></div>
+    </section>
+
+    <!-- VISTA INTERNA DE UNA CARPETA (NIVEL 2) -->
+    <section id="portalSingleFolderView" style="display: none;">
+      <div class="client-header">
+        <div>
+          <button type="button" id="btnBackToFolders" class="btn btn-secondary btn-sm" style="margin-bottom: 0.65rem;">← Volver a carpetas</button>
+          <h2 id="activeFolderTitle" style="font-size: 1.5rem; font-weight: 800;">Carpeta</h2>
+          <p id="activeFolderMeta" style="color: var(--text-secondary); font-size: 0.86rem;"></p>
+        </div>
+        <div id="activeFolderActions" style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;"></div>
+      </div>
+
+      <div id="activeFolderContent"></div>
     </section>
   </main>
 
@@ -108,7 +119,7 @@
   <div id="lightboxModal" class="modal-backdrop">
     <div class="lightbox-content">
       <div id="lightboxMedia"></div>
-      <div style="margin-top: 0.9rem; display: flex; justify-content: center; gap: 0.75rem; align-items: center;">
+      <div style="margin-top: 0.9rem; display: flex; justify-content: center; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
         <span id="lightboxCaption" style="font-size: 0.85rem; color: var(--text-secondary);"></span>
         <a id="lightboxDownloadBtn" href="#" download class="btn btn-primary btn-sm" style="display: none;">Descargar original</a>
         <button type="button" id="closeLightboxBtn" class="btn btn-secondary btn-sm">Cerrar</button>

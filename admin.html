@@ -49,7 +49,6 @@
 
     <!-- DASHBOARD ADMIN -->
     <section id="adminDashboard" style="display: none;">
-      <!-- KPIs -->
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">Carpetas Activas</div>
@@ -78,7 +77,7 @@
               Selecciona el cliente de la base principal y escribe el nombre exacto de su carpeta dentro de <code>Clientes/</code> en el repositorio.
             </p>
           </div>
-          <button type="button" id="btnOpenNewRuleModal" class="btn btn-primary btn-sm">+ Registrar carpeta manual</button>
+          <button type="button" id="btnOpenNewRuleModal" class="btn btn-primary btn-sm">+ Registrar carpeta</button>
         </div>
 
         <div class="form-grid" style="align-items: end;">
@@ -106,7 +105,7 @@
         <div class="toolbar">
           <div class="toolbar-left">
             <div class="form-group" style="min-width: 240px;">
-              <label for="adminSearchInput">Filtrar por cliente, ID o proyecto</label>
+              <label for="adminSearchInput">Filtrar por cliente, ID o carpeta</label>
               <input type="text" id="adminSearchInput" class="input" />
             </div>
             <div class="form-group" style="min-width: 190px;">
@@ -130,17 +129,18 @@
               <tr>
                 <th>Acceso</th>
                 <th>Cliente / ID</th>
-                <th>Contraseña Asignada</th>
-                <th>Proyecto / Ruta Repo</th>
-                <th>Descarga Original</th>
+                <th>Clave</th>
+                <th>Carpeta / Ruta</th>
+                <th>Descarga</th>
+                <th>Google Drive</th>
                 <th>Plazo</th>
-                <th>Estado / Motivo</th>
+                <th>Estado</th>
                 <th>Vistas</th>
                 <th>Acciones</th>
               </tr>
             </thead>
             <tbody id="adminFoldersBody">
-              <tr><td colspan="9" style="text-align:center; color: var(--text-secondary);">Cargando...</td></tr>
+              <tr><td colspan="10" style="text-align:center; color: var(--text-secondary);">Cargando...</td></tr>
             </tbody>
           </table>
         </div>
@@ -152,7 +152,7 @@
   <div id="ruleModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="ruleModalTitle" style="font-size: 1.1rem; font-weight: 800;">Configurar Carpeta de Proyecto</h3>
+        <h3 id="ruleModalTitle" style="font-size: 1.1rem; font-weight: 800;">Configurar Carpeta</h3>
         <button type="button" id="closeRuleModalBtn" class="btn btn-secondary btn-sm">Cerrar</button>
       </div>
 
@@ -170,7 +170,7 @@
         </div>
 
         <div class="form-group">
-          <label for="modalClientPassword">Contraseña de acceso del cliente *</label>
+          <label for="modalClientPassword">Clave corta del cliente *</label>
           <input type="text" id="modalClientPassword" class="input" required />
         </div>
 
@@ -180,7 +180,7 @@
         </div>
 
         <div class="form-group">
-          <label for="modalProjectName">Nombre de subcarpeta de proyecto *</label>
+          <label for="modalProjectName">Nombre de subcarpeta *</label>
           <input type="text" id="modalProjectName" class="input" required />
         </div>
 
@@ -199,10 +199,12 @@
         </div>
 
         <div class="form-group">
-          <label for="modalAllowDownload">Permitir descarga en calidad original</label>
-          <select id="modalAllowDownload" class="select">
-            <option value="SI">SI</option>
-            <option value="NO">NO</option>
+          <label for="modalDownloadMode">Modo de descarga en portal</label>
+          <select id="modalDownloadMode" class="select">
+            <option value="TODO">Descargar todo</option>
+            <option value="SOLO_IMAGENES">Solo imágenes / flyers</option>
+            <option value="SOLO_VIDEOS">Solo videos</option>
+            <option value="NINGUNO">Sin descarga directa</option>
           </select>
         </div>
 
@@ -212,7 +214,12 @@
         </div>
 
         <div class="form-group full">
-          <label for="modalReason">Mensaje visible si está desactivado</label>
+          <label for="modalDriveUrl">Enlace de Google Drive para esta carpeta (oculto en frontend)</label>
+          <input type="url" id="modalDriveUrl" class="input" />
+        </div>
+
+        <div class="form-group full">
+          <label for="modalReason">Mensaje si está desactivado</label>
           <input type="text" id="modalReason" class="input" />
         </div>
 

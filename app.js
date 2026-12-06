@@ -3,15 +3,24 @@
    Conecta con Google Apps Script independiente + GitHub Repo
    ========================================================= */
 
-const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwj6ZtjSpCpu279tVTXfQSSpYKPj2BdSYbNciwoLrP9fH5rOiZk3559ROaVUVv1onuSOw/exec";
+const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwJnsSUY1LcxV0BtQa5gWzXnvZeudgOppqupgC007sCaXEOkFXwXfVP87KH1Op7NXTH4g/exec";
 
-const STORAGE_PIN_KEY = "rodeo_portal_admin_pin";
+const STORAGE_ADMIN_PIN = "rodeo_portal_admin_pin_v2";
+const STORAGE_CLIENT_SESSION = "rodeo_portal_client_session_v2";
 
 let adminState = {
   pin: "",
   config: {},
   mainClients: [],
   folders: []
+};
+
+let clientSession = {
+  clientCode: "",
+  password: "",
+  brandName: "",
+  data: null,
+  activeFolderPath: null
 };
 
 /* =========================================================
@@ -49,6 +58,14 @@ function normalizeClientCode(rawNumber) {
   return clean ? "CLI-" + clean : "";
 }
 
+function canDownloadFile(folder, file) {
+  const mode = (folder.downloadMode || "TODO").toUpperCase();
+  if (mode === "NINGUNO") return false;
+  if (mode === "SOLO_IMAGENES") return Boolean(file.isImage);
+  if (mode === "SOLO_VIDEOS") return Boolean(file.isVideo);
+  return true;
+}
+
 async function callPortalApi(payload) {
   if (!PORTAL_API_URL || PORTAL_API_URL.includes("PEGA_AQUI")) {
     throw new Error("Falta configurar PORTAL_API_URL en app.js.");
@@ -76,149 +93,224 @@ function initClientPortal() {
   const passInput = document.getElementById("clientPasswordInput");
   const brandInput = document.getElementById("clientBrandInput");
   const errorEl = document.getElementById("clientErrorMsg");
-  const accessSection = document.getElementById("accessSection");
-  const resultsSection = document.getElementById("portalResults");
-  const foldersContainer = document.getElementById("foldersContainer");
 
-  // Evitar que el cliente escriba "CLI-" duplicado dentro del campo numérico
+  const accessSection = document.getElementById("accessSection");
+  const foldersView = document.getElementById("portalFoldersView");
+  const singleFolderView = document.getElementById("portalSingleFolderView");
+  const foldersListGrid = document.getElementById("foldersListGrid");
+
   numInput.addEventListener("input", () => {
     numInput.value = numInput.value.replace(/^CLI[-_\s]*/i, "");
   });
 
-  async function loadClient() {
-    const clientCode = normalizeClientCode(numInput.value);
-    const password = String(passInput.value || "").trim();
-    const brandName = String(brandInput.value || "").trim();
-
+  async function authenticateClient(clientCode, password, brandName, silent = false) {
     if (!clientCode || !password) {
-      errorEl.textContent = "Ingresa tu número de cliente y la contraseña asignada.";
-      errorEl.style.display = "block";
+      if (!silent) {
+        errorEl.textContent = "Ingresa tu número de cliente y contraseña.";
+        errorEl.style.display = "block";
+      }
       return;
     }
 
-    errorEl.style.display = "none";
+    if (!silent) errorEl.style.display = "none";
     const btn = document.getElementById("btnSearchClient");
-    btn.disabled = true;
-    btn.textContent = "Verificando...";
+    if (btn && !silent) {
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+    }
 
     try {
       const data = await callPortalApi({
         action: "getClientPortal",
         clientCode: clientCode,
         password: password,
-        brandName: brandName
+        brandName: brandName || ""
       });
-      renderClientData(data);
+
+      clientSession = {
+        clientCode: clientCode,
+        password: password,
+        brandName: brandName || "",
+        data: data,
+        activeFolderPath: null
+      };
+      localStorage.setItem(STORAGE_CLIENT_SESSION, JSON.stringify({
+        clientCode: clientCode,
+        password: password,
+        brandName: brandName || ""
+      }));
+
+      showFoldersLevel();
     } catch (err) {
-      errorEl.textContent = err.message;
-      errorEl.style.display = "block";
+      localStorage.removeItem(STORAGE_CLIENT_SESSION);
+      if (!silent) {
+        errorEl.textContent = err.message;
+        errorEl.style.display = "block";
+      }
       accessSection.style.display = "block";
-      resultsSection.style.display = "none";
+      foldersView.style.display = "none";
+      singleFolderView.style.display = "none";
     } finally {
-      btn.disabled = false;
-      btn.textContent = "Ver entregas";
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Ver entregas";
+      }
     }
   }
 
-  function renderClientData(data) {
+  function showFoldersLevel() {
+    const data = clientSession.data;
+    if (!data) return;
     const client = data.client;
-    document.getElementById("clientIdBadge").textContent = client.id_cliente || "ACCESO VERIFICADO";
+
+    document.getElementById("clientIdBadge").textContent = client.id_cliente || "ACCESO";
     document.getElementById("clientDisplayName").textContent = client.name;
-    document.getElementById("clientSubInfo").textContent = client.ciudad ? client.ciudad : "";
+    document.getElementById("clientSubInfo").textContent = client.ciudad || "";
 
     const waNumber = data.whatsapp || "573011466458";
     const waText = encodeURIComponent("Hola Rodeo Studios, consulta sobre entrega (" + (client.id_cliente || client.name) + ").");
     document.getElementById("btnWhatsappHelp").href = "https://wa.me/" + waNumber + "?text=" + waText;
 
-    foldersContainer.innerHTML = "";
-
-    client.folders.forEach(folder => {
-      const section = document.createElement("div");
-      section.className = "folder-section";
-
+    foldersListGrid.innerHTML = "";
+    (client.folders || []).forEach(folder => {
       const isActive = folder.status === "ACTIVO";
+      const fileCount = (folder.files || []).length;
       const daysTxt = typeof folder.daysRemaining === "number"
-        ? (folder.daysRemaining >= 0 ? `Disponible por ${folder.daysRemaining} días más (${folder.expiresAt})` : `Plazo vencido (${folder.expiresAt})`)
+        ? (folder.daysRemaining >= 0 ? `${folder.daysRemaining} días restantes` : "Plazo vencido")
         : "";
 
-      let bodyHtml = "";
-      if (!isActive) {
-        const msg = escapeHtml(folder.message || "Esta carpeta no se encuentra habilitada actualmente.");
-        const waUnlock = encodeURIComponent(`Hola Rodeo Studios, solicito información sobre el acceso a "${folder.projectName}" (${client.id_cliente || client.name}).`);
-        bodyHtml = `
-          <div class="blocked-banner">
-            <div>
-              <strong style="color: #fca5a5; display: block; margin-bottom: 0.2rem;">Acceso restringido (${escapeHtml(folder.status)})</strong>
-              <span style="font-size: 0.86rem; color: var(--text-secondary);">${msg}</span>
-            </div>
-            <a href="https://wa.me/${waNumber}?text=${waUnlock}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
-              Consultar por WhatsApp
-            </a>
-          </div>
-        `;
-      } else if (!folder.files || folder.files.length === 0) {
-        bodyHtml = `<p style="color: var(--text-secondary); font-size: 0.88rem;">Carpeta habilitada sin archivos publicados todavía.</p>`;
-      } else {
-        const cards = folder.files.map(file => {
-          let thumbHtml = `<div class="media-file-icon">ARCHIVO</div>`;
-          if (file.isImage) {
-            thumbHtml = `<img src="${escapeHtml(file.previewUrl)}" alt="${escapeHtml(file.name)}" loading="lazy" />`;
-          } else if (file.isVideo) {
-            thumbHtml = `<video src="${escapeHtml(file.previewUrl)}" muted preload="metadata"></video>`;
-          }
-
-          const dlBtn = folder.allowDownload && file.downloadUrl
-            ? `<a href="${escapeHtml(file.downloadUrl)}" download="${escapeHtml(file.name)}" class="btn btn-primary btn-sm" style="width: 100%;">Descargar original</a>`
-            : `<span class="badge badge-neutral" style="justify-content: center;">Solo vista previa</span>`;
-
-          return `
-            <div class="media-item">
-              <div class="media-thumb" data-preview="${escapeHtml(file.previewUrl)}" data-name="${escapeHtml(file.name)}" data-video="${file.isVideo ? "1" : "0"}" data-dl="${escapeHtml(folder.allowDownload ? file.downloadUrl : "")}">
-                ${thumbHtml}
-              </div>
-              <div class="media-body">
-                <div>
-                  <div class="media-name">${escapeHtml(file.name)}</div>
-                  <div class="media-meta">${formatBytes(file.size)}</div>
-                </div>
-                ${dlBtn}
-              </div>
-            </div>
-          `;
-        }).join("");
-
-        bodyHtml = `<div class="media-grid">${cards}</div>`;
-      }
-
-      section.innerHTML = `
-        <div class="folder-head">
-          <div class="folder-title">
-            <h3>${escapeHtml(folder.projectName)}</h3>
-            <p>${escapeHtml(daysTxt)}</p>
-          </div>
-          <div style="display: flex; gap: 0.45rem; align-items: center;">
-            ${folder.allowDownload ? '<span class="badge badge-active">Descarga original</span>' : '<span class="badge badge-neutral">Vista previa</span>'}
-            <span class="badge ${isActive ? "badge-active" : "badge-inactive"}">${escapeHtml(folder.status)}</span>
-          </div>
+      const card = document.createElement("div");
+      card.className = "folder-section";
+      card.style.marginBottom = "0";
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.65rem;">
+          <span class="badge ${isActive ? "badge-active" : "badge-inactive"}">${escapeHtml(folder.status)}</span>
+          <span style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(daysTxt)}</span>
         </div>
-        ${bodyHtml}
+        <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:0.25rem;">${escapeHtml(folder.projectName)}</h3>
+        <p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:1rem;">
+          ${isActive ? `${fileCount} archivo${fileCount === 1 ? "" : "s"}` : escapeHtml(folder.message || "Acceso no disponible")}
+        </p>
+        <button type="button" class="btn ${isActive ? "btn-primary" : "btn-secondary"} btn-sm js-open-folder" data-path="${escapeHtml(folder.folderPath)}" style="width:100%;">
+          ${isActive ? "Abrir carpeta" : "Ver estado"}
+        </button>
       `;
-
-      foldersContainer.appendChild(section);
+      foldersListGrid.appendChild(card);
     });
 
     accessSection.style.display = "none";
-    resultsSection.style.display = "block";
+    singleFolderView.style.display = "none";
+    foldersView.style.display = "block";
+  }
+
+  function showSingleFolderLevel(folderPath) {
+    const data = clientSession.data;
+    if (!data) return;
+    const folder = (data.client.folders || []).find(f => f.folderPath === folderPath);
+    if (!folder) return;
+
+    clientSession.activeFolderPath = folderPath;
+    document.getElementById("activeFolderTitle").textContent = folder.projectName;
+
+    const daysTxt = typeof folder.daysRemaining === "number"
+      ? (folder.daysRemaining >= 0 ? `Disponible por ${folder.daysRemaining} días (${folder.expiresAt})` : `Vencido (${folder.expiresAt})`)
+      : "";
+    document.getElementById("activeFolderMeta").textContent = daysTxt;
+
+    const actionsBox = document.getElementById("activeFolderActions");
+    actionsBox.innerHTML = "";
+    if (folder.status === "ACTIVO" && folder.hasDrive && folder.driveRedirectUrl) {
+      const driveBtn = document.createElement("a");
+      driveBtn.href = folder.driveRedirectUrl;
+      driveBtn.target = "_blank";
+      driveBtn.rel = "noopener";
+      driveBtn.className = "btn btn-primary btn-sm";
+      driveBtn.textContent = "Abrir Google Drive";
+      actionsBox.appendChild(driveBtn);
+    }
+
+    const contentBox = document.getElementById("activeFolderContent");
+    const waNumber = data.whatsapp || "573011466458";
+
+    if (folder.status !== "ACTIVO") {
+      const msg = escapeHtml(folder.message || "Esta carpeta no está habilitada.");
+      const waUnlock = encodeURIComponent(`Hola Rodeo Studios, consulta sobre "${folder.projectName}" (${clientSession.clientCode}).`);
+      contentBox.innerHTML = `
+        <div class="blocked-banner">
+          <div>
+            <strong style="color: #fca5a5; display: block; margin-bottom: 0.2rem;">Acceso restringido (${escapeHtml(folder.status)})</strong>
+            <span style="font-size: 0.86rem; color: var(--text-secondary);">${msg}</span>
+          </div>
+          <a href="https://wa.me/${waNumber}?text=${waUnlock}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+            Consultar por WhatsApp
+          </a>
+        </div>
+      `;
+    } else if (!folder.files || folder.files.length === 0) {
+      contentBox.innerHTML = `<div class="folder-section"><p style="color: var(--text-secondary); font-size: 0.88rem;">Carpeta sin archivos publicados todavía.</p></div>`;
+    } else {
+      const cards = folder.files.map(file => {
+        const allowThisFile = canDownloadFile(folder, file);
+        let thumbHtml = `<div class="media-file-icon">ARCHIVO</div>`;
+        if (file.isImage) {
+          thumbHtml = `<img src="${escapeHtml(file.previewUrl)}" alt="${escapeHtml(file.name)}" loading="lazy" />`;
+        } else if (file.isVideo) {
+          thumbHtml = `<video src="${escapeHtml(file.previewUrl)}" muted preload="metadata"></video>`;
+        }
+
+        const dlBtn = allowThisFile && file.downloadUrl
+          ? `<a href="${escapeHtml(file.downloadUrl)}" download="${escapeHtml(file.name)}" class="btn btn-primary btn-sm" style="width: 100%;">Descargar</a>`
+          : `<span class="badge badge-neutral" style="justify-content: center;">Solo vista previa</span>`;
+
+        return `
+          <div class="media-item">
+            <div class="media-thumb" data-preview="${escapeHtml(file.previewUrl)}" data-name="${escapeHtml(file.name)}" data-video="${file.isVideo ? "1" : "0"}" data-dl="${escapeHtml(allowThisFile ? file.downloadUrl : "")}">
+              ${thumbHtml}
+            </div>
+            <div class="media-body">
+              <div>
+                <div class="media-name">${escapeHtml(file.name)}</div>
+                <div class="media-meta">${formatBytes(file.size)}</div>
+              </div>
+              ${dlBtn}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      contentBox.innerHTML = `<div class="media-grid">${cards}</div>`;
+    }
+
+    foldersView.style.display = "none";
+    singleFolderView.style.display = "block";
   }
 
   form.addEventListener("submit", e => {
     e.preventDefault();
-    loadClient();
+    authenticateClient(
+      normalizeClientCode(numInput.value),
+      String(passInput.value || "").trim(),
+      String(brandInput.value || "").trim(),
+      false
+    );
+  });
+
+  foldersListGrid.addEventListener("click", e => {
+    const btn = e.target.closest(".js-open-folder");
+    if (!btn) return;
+    showSingleFolderLevel(btn.dataset.path);
+  });
+
+  document.getElementById("btnBackToFolders").addEventListener("click", () => {
+    showFoldersLevel();
   });
 
   document.getElementById("btnChangeClient").addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_CLIENT_SESSION);
+    clientSession.data = null;
     passInput.value = "";
-    resultsSection.style.display = "none";
+    foldersView.style.display = "none";
+    singleFolderView.style.display = "none";
     accessSection.style.display = "block";
     numInput.focus();
   });
@@ -229,7 +321,7 @@ function initClientPortal() {
   const lightboxCaption = document.getElementById("lightboxCaption");
   const lightboxDl = document.getElementById("lightboxDownloadBtn");
 
-  foldersContainer.addEventListener("click", e => {
+  document.getElementById("activeFolderContent").addEventListener("click", e => {
     const thumb = e.target.closest(".media-thumb");
     if (!thumb) return;
     const url = thumb.dataset.preview;
@@ -264,7 +356,21 @@ function initClientPortal() {
     }
   });
 
-  // Si viene ?c=002 en el enlace de WhatsApp, prellena solo el número (sin exponer contraseña)
+  // Restaurar sesión persistente del cliente si existe
+  const savedRaw = localStorage.getItem(STORAGE_CLIENT_SESSION);
+  if (savedRaw) {
+    try {
+      const saved = JSON.parse(savedRaw);
+      if (saved && saved.clientCode && saved.password) {
+        numInput.value = saved.clientCode.replace(/^CLI[-_\s]*/i, "");
+        passInput.value = saved.password;
+        brandInput.value = saved.brandName || "";
+        authenticateClient(saved.clientCode, saved.password, saved.brandName || "", true);
+        return;
+      }
+    } catch (_) {}
+  }
+
   const urlParams = new URLSearchParams(window.location.search);
   const initialClient = urlParams.get("c");
   if (initialClient) {
@@ -285,11 +391,13 @@ function initAdminPanel() {
   const loginError = document.getElementById("adminLoginError");
   const logoutBtn = document.getElementById("btnAdminLogout");
 
-  async function authenticateAndLoad(pin) {
-    loginError.style.display = "none";
+  async function authenticateAndLoad(pin, silent = false) {
+    if (!silent) loginError.style.display = "none";
     const btn = document.getElementById("btnAdminLogin");
-    btn.disabled = true;
-    btn.textContent = "Verificando...";
+    if (btn && !silent) {
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+    }
 
     try {
       const data = await callPortalApi({ action: "getAdminData", pin: pin });
@@ -298,7 +406,7 @@ function initAdminPanel() {
       adminState.mainClients = data.mainClients || [];
       adminState.folders = data.folders || [];
 
-      sessionStorage.setItem(STORAGE_PIN_KEY, pin);
+      localStorage.setItem(STORAGE_ADMIN_PIN, pin);
       loginSection.style.display = "none";
       dashboard.style.display = "block";
       logoutBtn.style.display = "inline-flex";
@@ -306,12 +414,16 @@ function initAdminPanel() {
       populateClientSelectors();
       renderAdminDashboard();
     } catch (err) {
-      sessionStorage.removeItem(STORAGE_PIN_KEY);
-      loginError.textContent = err.message;
-      loginError.style.display = "block";
+      localStorage.removeItem(STORAGE_ADMIN_PIN);
+      if (!silent) {
+        loginError.textContent = err.message;
+        loginError.style.display = "block";
+      }
     } finally {
-      btn.disabled = false;
-      btn.textContent = "Entrar";
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Entrar";
+      }
     }
   }
 
@@ -347,6 +459,14 @@ function initAdminPanel() {
     renderFoldersTable();
   }
 
+  function modeLabel(mode) {
+    const m = (mode || "TODO").toUpperCase();
+    if (m === "NINGUNO") return "Sin descarga";
+    if (m === "SOLO_IMAGENES") return "Solo imágenes";
+    if (m === "SOLO_VIDEOS") return "Solo videos";
+    return "Todo";
+  }
+
   function renderFoldersTable() {
     const tbody = document.getElementById("adminFoldersBody");
     const search = document.getElementById("adminSearchInput").value.trim().toLowerCase();
@@ -360,7 +480,7 @@ function initAdminPanel() {
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color: var(--text-secondary);">No hay carpetas registradas aún.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color: var(--text-secondary);">No hay carpetas registradas aún.</td></tr>`;
       return;
     }
 
@@ -377,26 +497,29 @@ function initAdminPanel() {
       return `
         <tr>
           <td>
-            <label class="switch" title="Activar o desactivar acceso">
+            <label class="switch">
               <input type="checkbox" class="js-toggle-folder" data-path="${escapeHtml(f.folderPath)}" ${isActive ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </td>
           <td>
             <strong>${escapeHtml(f.clientKey)}</strong><br />
-            <span style="font-size: 0.76rem; color: var(--text-secondary);">${escapeHtml(f.id_cliente || "Sin ID")}</span>
+            <span style="font-size: 0.76rem; color: var(--text-secondary);">${escapeHtml(f.id_cliente || "")}</span>
           </td>
           <td>
-            <code style="font-size: 0.82rem; color: var(--accent);">${escapeHtml(f.password || "Sin clave")}</code>
+            <code style="font-size: 0.84rem; color: var(--accent);">${escapeHtml(f.password || "")}</code>
           </td>
           <td>
             <strong>${escapeHtml(f.projectName)}</strong><br />
             <code style="font-size: 0.74rem; color: var(--text-secondary);">${escapeHtml(f.folderPath)}</code>
           </td>
           <td>
-            ${f.allowDownload
-              ? '<span class="badge badge-active">SI</span>'
-              : '<span class="badge badge-neutral">NO</span>'}
+            <span class="badge badge-neutral">${escapeHtml(modeLabel(f.downloadMode))}</span>
+          </td>
+          <td>
+            ${f.driveUrl
+              ? '<span class="badge badge-active">Configurado</span>'
+              : '<span class="badge badge-neutral">Sin enlace</span>'}
           </td>
           <td>
             <span style="font-weight: 600;">${escapeHtml(daysLabel)}</span><br />
@@ -404,7 +527,6 @@ function initAdminPanel() {
           </td>
           <td>
             <span class="badge ${badgeClass}">${escapeHtml(f.status)}</span>
-            ${f.reason ? `<div style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 0.25rem;">${escapeHtml(f.reason)}</div>` : ""}
           </td>
           <td><strong>${Number(f.views) || 0}</strong></td>
           <td>
@@ -421,11 +543,11 @@ function initAdminPanel() {
 
   loginForm.addEventListener("submit", e => {
     e.preventDefault();
-    authenticateAndLoad(document.getElementById("adminPinInput").value.trim());
+    authenticateAndLoad(document.getElementById("adminPinInput").value.trim(), false);
   });
 
   logoutBtn.addEventListener("click", () => {
-    sessionStorage.removeItem(STORAGE_PIN_KEY);
+    localStorage.removeItem(STORAGE_ADMIN_PIN);
     adminState.pin = "";
     dashboard.style.display = "none";
     logoutBtn.style.display = "none";
@@ -458,7 +580,7 @@ function initAdminPanel() {
         id_cliente: idCliente
       });
       showToast(`Subcarpetas encontradas: ${res.foundSubfolders} (${res.addedCount} nuevas).`);
-      await authenticateAndLoad(adminState.pin);
+      await authenticateAndLoad(adminState.pin, true);
     } catch (err) {
       showToast("Error: " + err.message);
     } finally {
@@ -468,7 +590,7 @@ function initAdminPanel() {
   });
 
   document.getElementById("btnRefreshAdmin").addEventListener("click", () => {
-    authenticateAndLoad(adminState.pin);
+    authenticateAndLoad(adminState.pin, true);
   });
 
   document.getElementById("adminSearchInput").addEventListener("input", renderFoldersTable);
@@ -516,7 +638,7 @@ function initAdminPanel() {
           folderPath: renewBtn.dataset.path
         });
         showToast("Plazo reiniciado a 120 días.");
-        await authenticateAndLoad(adminState.pin);
+        await authenticateAndLoad(adminState.pin, true);
       } catch (err) {
         showToast("Error: " + err.message);
       }
@@ -531,9 +653,13 @@ function initAdminPanel() {
       const numOnly = code.replace(/^CLI[-_\s]*/i, "");
       const base = (adminState.config.portalUrl || "https://clientes.rodeo.lat").replace(/\/+$/, "");
       const link = `${base}/?c=${encodeURIComponent(numOnly)}`;
-      const msg = `Hola ${name}, aquí tienes tus credenciales de acceso al portal de entregas de Rodeo Studios:\n\nEnlace: ${link}\nNúmero de cliente: ${numOnly} (${code})\nContraseña: ${pass || "(pendiente asignar en admin)"}`;
+      const msg = `Hola ${name}, aquí tienes tu acceso al portal:
+
+Enlace: ${link}
+Número de cliente: ${numOnly}
+Clave: ${pass}`;
       await navigator.clipboard.writeText(msg);
-      showToast("Credenciales copiadas al portapapeles.");
+      showToast("Acceso copiado.");
     }
   });
 
@@ -542,8 +668,8 @@ function initAdminPanel() {
 
   function openRuleModal(existing = null) {
     document.getElementById("ruleModalTitle").textContent = existing
-      ? "Editar Carpeta de Proyecto"
-      : "Registrar Carpeta de Proyecto";
+      ? "Editar Carpeta"
+      : "Registrar Carpeta";
 
     document.getElementById("modalMainClient").value = existing ? (existing.id_cliente || "") : "";
     document.getElementById("modalClientId").value = existing ? (existing.id_cliente || "") : "";
@@ -552,8 +678,9 @@ function initAdminPanel() {
     document.getElementById("modalProjectName").value = existing ? (existing.projectName || "") : "";
     document.getElementById("modalFolderPath").value = existing ? (existing.folderPath || "") : "";
     document.getElementById("modalStatus").value = existing ? (existing.status || "ACTIVO") : "ACTIVO";
-    document.getElementById("modalAllowDownload").value = existing ? (existing.allowDownload ? "SI" : "NO") : "SI";
+    document.getElementById("modalDownloadMode").value = existing ? (existing.downloadMode || "TODO") : "TODO";
     document.getElementById("modalExpiresAt").value = existing ? (existing.expiresAt || "") : "";
+    document.getElementById("modalDriveUrl").value = existing ? (existing.driveUrl || "") : "";
     document.getElementById("modalReason").value = existing ? (existing.reason || "") : "";
 
     ruleModal.classList.add("open");
@@ -598,14 +725,15 @@ function initAdminPanel() {
         projectName: document.getElementById("modalProjectName").value.trim(),
         folderPath: document.getElementById("modalFolderPath").value.trim(),
         status: document.getElementById("modalStatus").value,
-        allowDownload: document.getElementById("modalAllowDownload").value,
+        downloadMode: document.getElementById("modalDownloadMode").value,
         expiresAt: document.getElementById("modalExpiresAt").value,
+        driveUrl: document.getElementById("modalDriveUrl").value.trim(),
         reason: document.getElementById("modalReason").value.trim()
       });
 
       ruleModal.classList.remove("open");
       showToast("Configuración guardada.");
-      await authenticateAndLoad(adminState.pin);
+      await authenticateAndLoad(adminState.pin, true);
     } catch (err) {
       showToast("Error: " + err.message);
     } finally {
@@ -614,9 +742,9 @@ function initAdminPanel() {
     }
   });
 
-  const savedPin = sessionStorage.getItem(STORAGE_PIN_KEY);
+  const savedPin = localStorage.getItem(STORAGE_ADMIN_PIN);
   if (savedPin) {
-    authenticateAndLoad(savedPin);
+    authenticateAndLoad(savedPin, true);
   }
 }
 
