@@ -144,7 +144,7 @@ async function callPortalApi(payload) {
 }
 
 /* =========================================================
-   1. LÓGICA DE VISTA CLIENTE (index.html)
+1. LÓGICA DE VISTA CLIENTE (index.html)
    ========================================================= */
 function initClientPortal() {
   const form = document.getElementById("clientSearchForm");
@@ -800,7 +800,7 @@ function initClientPortal() {
 }
 
 /* =========================================================
-   2. LÓGICA DE PANEL ADMIN (admin.html)
+2. LÓGICA DE PANEL ADMIN (admin.html)
    ========================================================= */
 function initAdminPanel() {
   const loginForm = document.getElementById("adminLoginForm");
@@ -864,6 +864,16 @@ function initAdminPanel() {
     });
   }
 
+  function getClientMasterPassword(idCliente, clientKey, fallback = "") {
+    const normId = normalizeClientCode(idCliente);
+    const normKey = String(clientKey || "").trim().toLowerCase();
+    const match = adminState.folders.find(f =>
+      (normId && f.id_cliente === normId && f.password) ||
+      (!normId && normKey && String(f.clientKey || "").trim().toLowerCase() === normKey && f.password)
+    );
+    return match ? match.password : fallback;
+  }
+
   function renderAdminDashboard() {
     const folders = adminState.folders;
     const activeCount = folders.filter(f => f.status === "ACTIVO" || f.status === "POR_APROBAR").length;
@@ -917,6 +927,8 @@ function initAdminPanel() {
         ? (f.daysRemaining >= 0 ? `${f.daysRemaining} días` : `Vencido (${Math.abs(f.daysRemaining)}d)`)
         : "-";
 
+      const effectivePass = getClientMasterPassword(f.id_cliente, f.clientKey, f.password || "");
+
       return `
         <tr>
           <td>
@@ -930,7 +942,7 @@ function initAdminPanel() {
             <span style="font-size: 0.76rem; color: var(--text-secondary);">${escapeHtml(stripCliPrefix(f.id_cliente))}</span>
           </td>
           <td>
-            <code style="font-size: 0.84rem; color: var(--accent);">${escapeHtml(f.password || "")}</code>
+            <code style="font-size: 0.84rem; color: var(--accent);">${escapeHtml(effectivePass)}</code>
           </td>
           <td>
             <strong>${escapeHtml(f.projectName)}</strong><br />
@@ -956,7 +968,7 @@ function initAdminPanel() {
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
               <button type="button" class="btn btn-secondary btn-sm js-edit-folder" data-path="${escapeHtml(f.folderPath)}">Editar</button>
               <button type="button" class="btn btn-secondary btn-sm js-renew-folder" data-path="${escapeHtml(f.folderPath)}">+${daysLimit}d</button>
-              <button type="button" class="btn btn-primary btn-sm js-copy-link" data-client="${escapeHtml(f.id_cliente || "")}" data-pass="${escapeHtml(f.password || "")}" data-name="${escapeHtml(f.clientKey)}">Copiar acceso</button>
+              <button type="button" class="btn btn-primary btn-sm js-copy-link" data-client="${escapeHtml(f.id_cliente || "")}" data-pass="${escapeHtml(effectivePass)}" data-name="${escapeHtml(f.clientKey)}">Copiar acceso</button>
             </div>
           </td>
         </tr>
@@ -1073,7 +1085,7 @@ function initAdminPanel() {
     const copyBtn = e.target.closest(".js-copy-link");
     if (copyBtn) {
       const code = copyBtn.dataset.client;
-      const pass = copyBtn.dataset.pass;
+      const pass = getClientMasterPassword(code, copyBtn.dataset.name, copyBtn.dataset.pass);
       const name = copyBtn.dataset.name;
       const numOnly = stripCliPrefix(code);
       const base = (adminState.config.portalUrl || "https://clientes.rodeo.lat").replace(/\/+$/, "");
@@ -1092,10 +1104,14 @@ function initAdminPanel() {
       ? "Editar Carpeta"
       : "Registrar Carpeta";
 
-    document.getElementById("modalMainClient").value = existing ? (existing.id_cliente || "") : "";
-    document.getElementById("modalClientId").value = existing ? (existing.id_cliente || "") : "";
-    document.getElementById("modalClientPassword").value = existing ? (existing.password || "") : "";
-    document.getElementById("modalClientKey").value = existing ? (existing.clientKey || "") : "";
+    const idVal = existing ? (existing.id_cliente || "") : "";
+    const keyVal = existing ? (existing.clientKey || "") : "";
+    const masterPass = getClientMasterPassword(idVal, keyVal, existing ? (existing.password || "") : "");
+
+    document.getElementById("modalMainClient").value = idVal;
+    document.getElementById("modalClientId").value = idVal;
+    document.getElementById("modalClientPassword").value = masterPass;
+    document.getElementById("modalClientKey").value = keyVal;
     document.getElementById("modalProjectName").value = existing ? (existing.projectName || "") : "";
     document.getElementById("modalFolderPath").value = existing ? (existing.folderPath || "") : "";
     document.getElementById("modalStatus").value = existing ? (existing.status || "ACTIVO") : "ACTIVO";
@@ -1116,6 +1132,10 @@ function initAdminPanel() {
     if (!opt || !opt.value) return;
     document.getElementById("modalClientId").value = opt.value;
     document.getElementById("modalClientKey").value = opt.dataset.key || "";
+    const existingPass = getClientMasterPassword(opt.value, opt.dataset.key || "", "");
+    if (existingPass) {
+      document.getElementById("modalClientPassword").value = existingPass;
+    }
     updateModalPathPreview();
   });
 
