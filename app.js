@@ -1,12 +1,11 @@
 /* =========================================================
-   RODEO STUDIOS — CLIENT PORTAL & ADMIN APP (clientes.rodeo.lat)
-   Conecta con Google Apps Script independiente + GitHub Repo
+   RODEO STUDIOS — PORTAL CLIENTE & ADMIN APP (clientes.rodeo.lat)
    ========================================================= */
 
-const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwJnsSUY1LcxV0BtQa5gWzXnvZeudgOppqupgC007sCaXEOkFXwXfVP87KH1Op7NXTH4g/exec";
+const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbxXxgRuDb8euY_9k-cOHzOGhhgE34TZsDp7Xq5jOSf2NQUGdwXwyNy3Q-7DtfKTfOrrTQ/exec";
 
-const STORAGE_ADMIN_PIN = "rodeo_portal_admin_pin_v2";
-const STORAGE_CLIENT_SESSION = "rodeo_portal_client_session_v2";
+const STORAGE_ADMIN_PIN = "rodeo_portal_admin_pin_v4";
+const STORAGE_CLIENT_SESSION = "rodeo_portal_client_session_v4";
 
 let adminState = {
   pin: "",
@@ -20,12 +19,12 @@ let clientSession = {
   password: "",
   brandName: "",
   data: null,
-  activeFolderPath: null
+  activeFolderPath: null,
+  activeCategory: null,
+  currentCategoryItems: [],
+  lightboxIndex: 0
 };
 
-/* =========================================================
-   UTILIDADES UI & RED
-   ========================================================= */
 function showToast(msg) {
   const el = document.getElementById("toast");
   if (!el) return;
@@ -58,12 +57,42 @@ function normalizeClientCode(rawNumber) {
   return clean ? "CLI-" + clean : "";
 }
 
+function stripCliPrefix(code) {
+  return String(code || "").trim().toUpperCase().replace(/^CLI[-_\s]*/i, "");
+}
+
+function isFolderViewable(status) {
+  const s = String(status || "").toUpperCase();
+  return s === "ACTIVO" || s === "POR_APROBAR";
+}
+
 function canDownloadFile(folder, file) {
+  const status = String(folder.status || "").toUpperCase();
+  if (status === "POR_APROBAR") return false;
+  if (file.isYoutube) return false;
   const mode = (folder.downloadMode || "TODO").toUpperCase();
   if (mode === "NINGUNO") return false;
   if (mode === "SOLO_IMAGENES") return Boolean(file.isImage);
   if (mode === "SOLO_VIDEOS") return Boolean(file.isVideo);
   return true;
+}
+
+function getFileCategoryKey(file) {
+  if (file.isImage) return "fotos";
+  if (file.isVideo || file.isYoutube) return "videos";
+  if (file.isPdf) return "pdfs";
+  return "archivos";
+}
+
+function getCategoryLabel(catKey) {
+  if (catKey === "fotos") return "Fotografías";
+  if (catKey === "videos") return "Videos";
+  if (catKey === "pdfs") return "PDFs";
+  return "Archivos";
+}
+
+function buildPdfViewerUrl(rawUrl) {
+  return "https://docs.google.com/viewer?url=" + encodeURIComponent(rawUrl) + "&embedded=true";
 }
 
 async function callPortalApi(payload) {
@@ -132,7 +161,10 @@ function initClientPortal() {
         password: password,
         brandName: brandName || "",
         data: data,
-        activeFolderPath: null
+        activeFolderPath: null,
+        activeCategory: null,
+        currentCategoryItems: [],
+        lightboxIndex: 0
       };
       localStorage.setItem(STORAGE_CLIENT_SESSION, JSON.stringify({
         clientCode: clientCode,
@@ -165,7 +197,6 @@ function initClientPortal() {
 
     document.getElementById("clientIdBadge").textContent = client.id_cliente || "ACCESO";
     document.getElementById("clientDisplayName").textContent = client.name;
-    document.getElementById("clientSubInfo").textContent = client.ciudad || "";
 
     const waNumber = data.whatsapp || "573011466458";
     const waText = encodeURIComponent("Hola Rodeo Studios, consulta sobre entrega (" + (client.id_cliente || client.name) + ").");
@@ -173,7 +204,13 @@ function initClientPortal() {
 
     foldersListGrid.innerHTML = "";
     (client.folders || []).forEach(folder => {
-      const isActive = folder.status === "ACTIVO";
+      const status = String(folder.status || "").toUpperCase();
+      const viewable = isFolderViewable(status);
+      const isApproval = status === "POR_APROBAR";
+      const badgeClass = status === "ACTIVO"
+        ? "badge-active"
+        : (isApproval ? "badge-warning" : "badge-inactive");
+
       const fileCount = (folder.files || []).length;
       const daysTxt = typeof folder.daysRemaining === "number"
         ? (folder.daysRemaining >= 0 ? `${folder.daysRemaining} días restantes` : "Plazo vencido")
@@ -183,16 +220,16 @@ function initClientPortal() {
       card.className = "folder-section";
       card.style.marginBottom = "0";
       card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.65rem;">
-          <span class="badge ${isActive ? "badge-active" : "badge-inactive"}">${escapeHtml(folder.status)}</span>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem; margin-bottom:0.65rem; flex-wrap:wrap;">
+          <span class="badge ${badgeClass}">${escapeHtml(status.replace("_", " "))}</span>
           <span style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(daysTxt)}</span>
         </div>
-        <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:0.25rem;">${escapeHtml(folder.projectName)}</h3>
+        <h3 style="font-size:1.05rem; font-weight:800; margin-bottom:0.25rem;">${escapeHtml(folder.projectName)}</h3>
         <p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:1rem;">
-          ${isActive ? `${fileCount} archivo${fileCount === 1 ? "" : "s"}` : escapeHtml(folder.message || "Acceso no disponible")}
+          ${viewable ? `${fileCount} elemento${fileCount === 1 ? "" : "s"}` : escapeHtml(folder.message || "Acceso no disponible")}
         </p>
-        <button type="button" class="btn ${isActive ? "btn-primary" : "btn-secondary"} btn-sm js-open-folder" data-path="${escapeHtml(folder.folderPath)}" style="width:100%;">
-          ${isActive ? "Abrir carpeta" : "Ver estado"}
+        <button type="button" class="btn ${viewable ? "btn-primary" : "btn-secondary"} btn-sm js-open-folder" data-path="${escapeHtml(folder.folderPath)}" style="width:100%;">
+          ${isApproval ? "Revisar para aprobar" : (viewable ? "Abrir carpeta" : "Ver estado")}
         </button>
       `;
       foldersListGrid.appendChild(card);
@@ -210,6 +247,10 @@ function initClientPortal() {
     if (!folder) return;
 
     clientSession.activeFolderPath = folderPath;
+    const status = String(folder.status || "").toUpperCase();
+    const viewable = isFolderViewable(status);
+    const isApproval = status === "POR_APROBAR";
+
     document.getElementById("activeFolderTitle").textContent = folder.projectName;
 
     const daysTxt = typeof folder.daysRemaining === "number"
@@ -219,26 +260,32 @@ function initClientPortal() {
 
     const actionsBox = document.getElementById("activeFolderActions");
     actionsBox.innerHTML = "";
-    if (folder.status === "ACTIVO" && folder.hasDrive && folder.driveRedirectUrl) {
+    if (status === "ACTIVO" && folder.driveUrl) {
       const driveBtn = document.createElement("a");
-      driveBtn.href = folder.driveRedirectUrl;
+      driveBtn.href = folder.driveUrl;
       driveBtn.target = "_blank";
-      driveBtn.rel = "noopener";
+      driveBtn.rel = "noopener noreferrer";
       driveBtn.className = "btn btn-primary btn-sm";
-      driveBtn.textContent = "Abrir Google Drive";
+      driveBtn.textContent = "Abrir en Google Drive";
       actionsBox.appendChild(driveBtn);
     }
 
+    const bannerBox = document.getElementById("activeFolderBanner");
+    const tabsBox = document.getElementById("activeFolderTabs");
     const contentBox = document.getElementById("activeFolderContent");
     const waNumber = data.whatsapp || "573011466458";
 
-    if (folder.status !== "ACTIVO") {
+    bannerBox.innerHTML = "";
+    tabsBox.style.display = "none";
+    tabsBox.innerHTML = "";
+
+    if (!viewable) {
       const msg = escapeHtml(folder.message || "Esta carpeta no está habilitada.");
       const waUnlock = encodeURIComponent(`Hola Rodeo Studios, consulta sobre "${folder.projectName}" (${clientSession.clientCode}).`);
       contentBox.innerHTML = `
         <div class="blocked-banner">
           <div>
-            <strong style="color: #fca5a5; display: block; margin-bottom: 0.2rem;">Acceso restringido (${escapeHtml(folder.status)})</strong>
+            <strong style="color: #fca5a5; display: block; margin-bottom: 0.2rem;">Acceso restringido (${escapeHtml(status)})</strong>
             <span style="font-size: 0.86rem; color: var(--text-secondary);">${msg}</span>
           </div>
           <a href="https://wa.me/${waNumber}?text=${waUnlock}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
@@ -249,41 +296,137 @@ function initClientPortal() {
     } else if (!folder.files || folder.files.length === 0) {
       contentBox.innerHTML = `<div class="folder-section"><p style="color: var(--text-secondary); font-size: 0.88rem;">Carpeta sin archivos publicados todavía.</p></div>`;
     } else {
-      const cards = folder.files.map(file => {
-        const allowThisFile = canDownloadFile(folder, file);
-        let thumbHtml = `<div class="media-file-icon">ARCHIVO</div>`;
-        if (file.isImage) {
-          thumbHtml = `<img src="${escapeHtml(file.previewUrl)}" alt="${escapeHtml(file.name)}" loading="lazy" />`;
-        } else if (file.isVideo) {
-          thumbHtml = `<video src="${escapeHtml(file.previewUrl)}" muted preload="metadata"></video>`;
-        }
-
-        const dlBtn = allowThisFile && file.downloadUrl
-          ? `<a href="${escapeHtml(file.downloadUrl)}" download="${escapeHtml(file.name)}" class="btn btn-primary btn-sm" style="width: 100%;">Descargar</a>`
-          : `<span class="badge badge-neutral" style="justify-content: center;">Solo vista previa</span>`;
-
-        return `
-          <div class="media-item">
-            <div class="media-thumb" data-preview="${escapeHtml(file.previewUrl)}" data-name="${escapeHtml(file.name)}" data-video="${file.isVideo ? "1" : "0"}" data-dl="${escapeHtml(allowThisFile ? file.downloadUrl : "")}">
-              ${thumbHtml}
+      if (isApproval) {
+        const waApprove = encodeURIComponent(`Hola Rodeo Studios, ya revisé "${folder.projectName}" (${clientSession.clientCode}) y te confirmo aprobación / comentarios:`);
+        bannerBox.innerHTML = `
+          <div class="approval-banner">
+            <div>
+              <strong style="color: #fcd34d; display: block; font-size: 0.88rem;">Vista previa para aprobación</strong>
+              <span style="font-size: 0.8rem; color: var(--text-secondary);">Revisa tu material y confírmanos por WhatsApp para liberar la entrega final.</span>
             </div>
-            <div class="media-body">
-              <div>
-                <div class="media-name">${escapeHtml(file.name)}</div>
-                <div class="media-meta">${formatBytes(file.size)}</div>
-              </div>
-              ${dlBtn}
-            </div>
+            <a href="https://wa.me/${waNumber}?text=${waApprove}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+              Aprobar / Pedir cambios
+            </a>
           </div>
         `;
-      }).join("");
+      }
 
-      contentBox.innerHTML = `<div class="media-grid">${cards}</div>`;
+      // Detectar categorías existentes en orden lógico (sin pestaña "Todos")
+      const categoryOrder = ["fotos", "videos", "pdfs", "archivos"];
+      const availableCategories = categoryOrder.filter(cat =>
+        folder.files.some(f => getFileCategoryKey(f) === cat)
+      );
+
+      clientSession.activeCategory = availableCategories[0] || "fotos";
+
+      // Mostrar botones de categoría SOLO si hay 2 o más categorías distintas
+      if (availableCategories.length >= 2) {
+        tabsBox.style.display = "flex";
+        tabsBox.innerHTML = availableCategories.map(cat => {
+          const count = folder.files.filter(f => getFileCategoryKey(f) === cat).length;
+          const activeClass = cat === clientSession.activeCategory ? "active" : "";
+          return `
+            <button type="button" class="category-tab ${activeClass}" data-cat="${cat}">
+              <span>${getCategoryLabel(cat)}</span>
+              <span class="category-count">${count}</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      renderActiveCategoryGrid(folder);
     }
 
     foldersView.style.display = "none";
     singleFolderView.style.display = "block";
   }
+
+  function renderActiveCategoryGrid(folder) {
+    const contentBox = document.getElementById("activeFolderContent");
+    const isApproval = String(folder.status || "").toUpperCase() === "POR_APROBAR";
+    const items = (folder.files || []).filter(f => getFileCategoryKey(f) === clientSession.activeCategory);
+    clientSession.currentCategoryItems = items;
+
+    if (items.length === 0) {
+      contentBox.innerHTML = `<div class="folder-section"><p style="color: var(--text-secondary); font-size: 0.88rem;">No hay elementos en esta categoría.</p></div>`;
+      return;
+    }
+
+    const watermarkHtml = isApproval ? `<div class="watermark-overlay"></div>` : "";
+    const protectedClass = isApproval ? "protected" : "";
+
+    const cards = items.map((file, idx) => {
+      const allowThisFile = canDownloadFile(folder, file);
+      const pdfViewerUrl = file.isPdf ? buildPdfViewerUrl(file.previewUrl) : "";
+
+      let thumbHtml = `<div class="media-file-icon">ARCHIVO</div>`;
+      if (file.isPdf) {
+        thumbHtml = `
+          <div class="media-file-icon">
+            <span class="pdf-pill">PDF</span>
+            <span style="font-size:0.74rem; color:var(--text-secondary);">Tocar para abrir</span>
+          </div>
+        `;
+      } else if (file.isImage) {
+        thumbHtml = `<img src="${escapeHtml(file.previewUrl)}" alt="${escapeHtml(file.name)}" loading="lazy" draggable="false" />`;
+      } else if (file.isYoutube) {
+        thumbHtml = `
+          <img src="${escapeHtml(file.previewUrl)}" alt="${escapeHtml(file.name)}" loading="lazy" draggable="false" />
+          <div class="media-play-badge"><div class="media-play-circle">▶</div></div>
+        `;
+      } else if (file.isVideo) {
+        thumbHtml = `
+          <video src="${escapeHtml(file.previewUrl)}" muted preload="metadata"></video>
+          <div class="media-play-badge"><div class="media-play-circle">▶</div></div>
+        `;
+      }
+
+      let actionHtml = `<span class="badge badge-neutral" style="justify-content: center;">${isApproval ? "Por aprobar" : "Vista previa"}</span>`;
+      if (file.isPdf) {
+        actionHtml = `
+          <div style="display:flex; flex-direction:column; gap:0.35rem;">
+            <a href="${escapeHtml(pdfViewerUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="width: 100%;">Ver PDF</a>
+            ${allowThisFile && file.downloadUrl ? `<a href="${escapeHtml(file.downloadUrl)}" download="${escapeHtml(file.name)}" class="btn btn-primary btn-sm" style="width: 100%;">Descargar</a>` : ""}
+          </div>
+        `;
+      } else if (allowThisFile && file.downloadUrl) {
+        actionHtml = `<a href="${escapeHtml(file.downloadUrl)}" download="${escapeHtml(file.name)}" class="btn btn-primary btn-sm" style="width: 100%;">Descargar</a>`;
+      }
+
+      return `
+        <div class="media-item">
+          <div class="media-thumb ${protectedClass}" data-idx="${idx}" data-pdf-url="${escapeHtml(pdfViewerUrl)}">
+            ${thumbHtml}
+            ${watermarkHtml}
+          </div>
+          <div class="media-body">
+            <div>
+              <div class="media-name">${escapeHtml(file.name)}</div>
+              ${file.size ? `<div class="media-meta">${formatBytes(file.size)}</div>` : ""}
+            </div>
+            ${actionHtml}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    contentBox.innerHTML = `<div class="media-grid">${cards}</div>`;
+  }
+
+  document.getElementById("activeFolderTabs").addEventListener("click", e => {
+    const tab = e.target.closest(".category-tab");
+    if (!tab) return;
+    const cat = tab.dataset.cat;
+    if (!cat || cat === clientSession.activeCategory) return;
+
+    clientSession.activeCategory = cat;
+    document.querySelectorAll("#activeFolderTabs .category-tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.cat === cat);
+    });
+
+    const folder = (clientSession.data?.client?.folders || []).find(f => f.folderPath === clientSession.activeFolderPath);
+    if (folder) renderActiveCategoryGrid(folder);
+  });
 
   form.addEventListener("submit", e => {
     e.preventDefault();
@@ -315,54 +458,142 @@ function initClientPortal() {
     numInput.focus();
   });
 
-  // Lightbox
+  // Bloqueo de menú contextual en elementos protegidos (POR_APROBAR)
+  document.addEventListener("contextmenu", e => {
+    if (e.target.closest(".protected")) {
+      e.preventDefault();
+    }
+  });
+
+  // Lightbox con navegación y deslizamiento (swipe)
   const lightbox = document.getElementById("lightboxModal");
-  const lightboxMedia = document.getElementById("lightboxMedia");
+  const lightboxContent = document.getElementById("lightboxContent");
+  const lightboxMediaBox = document.getElementById("lightboxMediaBox");
   const lightboxCaption = document.getElementById("lightboxCaption");
+  const lightboxCounter = document.getElementById("lightboxCounter");
+  const lightboxHintText = document.getElementById("lightboxHintText");
   const lightboxDl = document.getElementById("lightboxDownloadBtn");
+  const prevBtn = document.getElementById("lightboxPrevBtn");
+  const nextBtn = document.getElementById("lightboxNextBtn");
 
-  document.getElementById("activeFolderContent").addEventListener("click", e => {
-    const thumb = e.target.closest(".media-thumb");
-    if (!thumb) return;
-    const url = thumb.dataset.preview;
-    const name = thumb.dataset.name;
-    const isVideo = thumb.dataset.video === "1";
-    const dl = thumb.dataset.dl;
+  function openLightboxAt(index) {
+    const items = clientSession.currentCategoryItems || [];
+    if (items.length === 0) return;
+    const total = items.length;
+    const safeIdx = ((index % total) + total) % total;
+    clientSession.lightboxIndex = safeIdx;
 
-    lightboxMedia.innerHTML = isVideo
-      ? `<video src="${escapeHtml(url)}" controls autoplay></video>`
-      : `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" />`;
-    lightboxCaption.textContent = name;
+    const file = items[safeIdx];
+    const folder = (clientSession.data?.client?.folders || []).find(f => f.folderPath === clientSession.activeFolderPath);
+    const isApproval = folder && String(folder.status || "").toUpperCase() === "POR_APROBAR";
+    const allowThisFile = folder ? canDownloadFile(folder, file) : false;
 
-    if (dl) {
-      lightboxDl.href = dl;
-      lightboxDl.setAttribute("download", name);
+    lightboxMediaBox.classList.toggle("protected", Boolean(isApproval));
+    const watermarkHtml = isApproval ? `<div class="watermark-overlay"></div>` : "";
+
+    if (file.isYoutube && file.embedUrl) {
+      lightboxMediaBox.innerHTML = `
+        <div class="lightbox-youtube-wrap">
+          <iframe
+            src="${escapeHtml(file.embedUrl)}"
+            title="${escapeHtml(file.name)}"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+          ${watermarkHtml}
+        </div>
+      `;
+    } else if (file.isVideo) {
+      lightboxMediaBox.innerHTML = `
+        <video src="${escapeHtml(file.previewUrl)}" controls autoplay></video>
+        ${watermarkHtml}
+      `;
+    } else {
+      lightboxMediaBox.innerHTML = `
+        <img src="${escapeHtml(file.previewUrl)}" alt="${escapeHtml(file.name)}" draggable="false" />
+        ${watermarkHtml}
+      `;
+    }
+
+    lightboxCaption.textContent = file.name;
+    lightboxCounter.textContent = total > 1 ? `${safeIdx + 1} / ${total}` : "";
+    lightboxHintText.textContent = total > 1 ? "Desliza para ver la siguiente" : "Vista previa";
+    prevBtn.style.display = total > 1 ? "grid" : "none";
+    nextBtn.style.display = total > 1 ? "grid" : "none";
+
+    if (allowThisFile && file.downloadUrl) {
+      lightboxDl.href = file.downloadUrl;
+      lightboxDl.setAttribute("download", file.name);
       lightboxDl.style.display = "inline-flex";
     } else {
       lightboxDl.style.display = "none";
     }
+
     lightbox.classList.add("open");
-  });
+  }
 
-  document.getElementById("closeLightboxBtn").addEventListener("click", () => {
+  function closeLightbox() {
     lightbox.classList.remove("open");
-    lightboxMedia.innerHTML = "";
-  });
+    lightboxMediaBox.innerHTML = "";
+  }
 
-  lightbox.addEventListener("click", e => {
-    if (e.target === lightbox) {
-      lightbox.classList.remove("open");
-      lightboxMedia.innerHTML = "";
+  document.getElementById("activeFolderContent").addEventListener("click", e => {
+    const thumb = e.target.closest(".media-thumb");
+    if (!thumb) return;
+    const pdfUrl = thumb.dataset.pdfUrl;
+    if (pdfUrl) {
+      window.open(pdfUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const idx = Number(thumb.dataset.idx);
+    if (!isNaN(idx)) {
+      openLightboxAt(idx);
     }
   });
 
-  // Restaurar sesión persistente del cliente si existe
+  prevBtn.addEventListener("click", () => openLightboxAt(clientSession.lightboxIndex - 1));
+  nextBtn.addEventListener("click", () => openLightboxAt(clientSession.lightboxIndex + 1));
+  document.getElementById("closeLightboxBtn").addEventListener("click", closeLightbox);
+
+  lightbox.addEventListener("click", e => {
+    if (e.target === lightbox) closeLightbox();
+  });
+
+  document.addEventListener("keydown", e => {
+    if (!lightbox.classList.contains("open")) return;
+    if (e.key === "Escape") closeLightbox();
+    if (e.key === "ArrowLeft") openLightboxAt(clientSession.lightboxIndex - 1);
+    if (e.key === "ArrowRight") openLightboxAt(clientSession.lightboxIndex + 1);
+  });
+
+  // Soporte táctil para deslizar en celular
+  let touchStartX = 0;
+  let touchStartY = 0;
+  lightboxContent.addEventListener("touchstart", e => {
+    if (!e.touches || e.touches.length === 0) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  lightboxContent.addEventListener("touchend", e => {
+    if (!e.changedTouches || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) {
+        openLightboxAt(clientSession.lightboxIndex + 1);
+      } else {
+        openLightboxAt(clientSession.lightboxIndex - 1);
+      }
+    }
+  }, { passive: true });
+
   const savedRaw = localStorage.getItem(STORAGE_CLIENT_SESSION);
   if (savedRaw) {
     try {
       const saved = JSON.parse(savedRaw);
       if (saved && saved.clientCode && saved.password) {
-        numInput.value = saved.clientCode.replace(/^CLI[-_\s]*/i, "");
+        numInput.value = stripCliPrefix(saved.clientCode);
         passInput.value = saved.password;
         brandInput.value = saved.brandName || "";
         authenticateClient(saved.clientCode, saved.password, saved.brandName || "", true);
@@ -374,7 +605,7 @@ function initClientPortal() {
   const urlParams = new URLSearchParams(window.location.search);
   const initialClient = urlParams.get("c");
   if (initialClient) {
-    numInput.value = initialClient.replace(/^CLI[-_\s]*/i, "");
+    numInput.value = stripCliPrefix(initialClient);
     passInput.focus();
   }
 }
@@ -437,7 +668,8 @@ function initAdminPanel() {
       if (!sel) return;
       const firstOpt = sel.options[0].outerHTML;
       sel.innerHTML = firstOpt + adminState.mainClients.map(c => {
-        const label = `${c.id_cliente} — ${c.displayName}${c.ciudad ? " (" + c.ciudad + ")" : ""}`;
+        const cleanCode = stripCliPrefix(c.id_cliente);
+        const label = `${cleanCode} — ${c.displayName}`;
         return `<option value="${escapeHtml(c.id_cliente)}" data-key="${escapeHtml(c.displayName)}">${escapeHtml(label)}</option>`;
       }).join("");
     });
@@ -445,7 +677,7 @@ function initAdminPanel() {
 
   function renderAdminDashboard() {
     const folders = adminState.folders;
-    const activeCount = folders.filter(f => f.status === "ACTIVO").length;
+    const activeCount = folders.filter(f => f.status === "ACTIVO" || f.status === "POR_APROBAR").length;
     const inactiveCount = folders.length - activeCount;
     const totalViews = folders.reduce((acc, f) => acc + (Number(f.views) || 0), 0);
 
@@ -485,10 +717,10 @@ function initAdminPanel() {
     }
 
     tbody.innerHTML = filtered.map(f => {
-      const isActive = f.status === "ACTIVO";
+      const isEnabled = f.status === "ACTIVO" || f.status === "POR_APROBAR";
       const badgeClass = f.status === "ACTIVO"
         ? "badge-active"
-        : (f.status === "VENCIDO_120D" ? "badge-warning" : "badge-inactive");
+        : ((f.status === "VENCIDO_120D" || f.status === "POR_APROBAR") ? "badge-warning" : "badge-inactive");
 
       const daysLabel = typeof f.daysRemaining === "number"
         ? (f.daysRemaining >= 0 ? `${f.daysRemaining} días` : `Vencido (${Math.abs(f.daysRemaining)}d)`)
@@ -498,13 +730,13 @@ function initAdminPanel() {
         <tr>
           <td>
             <label class="switch">
-              <input type="checkbox" class="js-toggle-folder" data-path="${escapeHtml(f.folderPath)}" ${isActive ? "checked" : ""} />
+              <input type="checkbox" class="js-toggle-folder" data-path="${escapeHtml(f.folderPath)}" ${isEnabled ? "checked" : ""} />
               <span class="slider"></span>
             </label>
           </td>
           <td>
             <strong>${escapeHtml(f.clientKey)}</strong><br />
-            <span style="font-size: 0.76rem; color: var(--text-secondary);">${escapeHtml(f.id_cliente || "")}</span>
+            <span style="font-size: 0.76rem; color: var(--text-secondary);">${escapeHtml(stripCliPrefix(f.id_cliente))}</span>
           </td>
           <td>
             <code style="font-size: 0.84rem; color: var(--accent);">${escapeHtml(f.password || "")}</code>
@@ -514,12 +746,12 @@ function initAdminPanel() {
             <code style="font-size: 0.74rem; color: var(--text-secondary);">${escapeHtml(f.folderPath)}</code>
           </td>
           <td>
-            <span class="badge badge-neutral">${escapeHtml(modeLabel(f.downloadMode))}</span>
+            <span class="badge badge-neutral">${escapeHtml(f.status === "POR_APROBAR" ? "Marca de agua" : modeLabel(f.downloadMode))}</span>
           </td>
           <td>
             ${f.driveUrl
-              ? '<span class="badge badge-active">Configurado</span>'
-              : '<span class="badge badge-neutral">Sin enlace</span>'}
+              ? '<span class="badge badge-active">Activo</span>'
+              : '<span class="badge badge-neutral">No</span>'}
           </td>
           <td>
             <span style="font-weight: 600;">${escapeHtml(daysLabel)}</span><br />
@@ -650,14 +882,10 @@ function initAdminPanel() {
       const code = copyBtn.dataset.client;
       const pass = copyBtn.dataset.pass;
       const name = copyBtn.dataset.name;
-      const numOnly = code.replace(/^CLI[-_\s]*/i, "");
+      const numOnly = stripCliPrefix(code);
       const base = (adminState.config.portalUrl || "https://clientes.rodeo.lat").replace(/\/+$/, "");
       const link = `${base}/?c=${encodeURIComponent(numOnly)}`;
-      const msg = `Hola ${name}, aquí tienes tu acceso al portal:
-
-Enlace: ${link}
-Número de cliente: ${numOnly}
-Clave: ${pass}`;
+      const msg = `Hola ${name}, aquí tienes tu acceso al portal:\n\nEnlace: ${link}\nNúmero de cliente: ${numOnly}\nClave: ${pass}`;
       await navigator.clipboard.writeText(msg);
       showToast("Acceso copiado.");
     }

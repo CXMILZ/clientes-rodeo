@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel Admin — Portal Clientes | Rodeo Studios</title>
+  <title>Portal Cliente — Admin</title>
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo-rodeo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -14,14 +15,10 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a href="index.html" class="brand">
-        <div class="brand-mark">RS</div>
-        <div class="brand-text">
-          <strong>Rodeo Studios · Admin</strong>
-          <span>Control de Carpetas, Claves y Descargas</span>
-        </div>
+        <img src="assets/logo-rodeo.svg" alt="Rodeo Studios" class="brand-logo" />
+        <span class="brand-title">Portal Cliente</span>
       </a>
       <div class="nav-actions">
-        <a href="index.html" class="btn btn-secondary btn-sm">Vista Cliente</a>
         <button type="button" id="btnAdminLogout" class="btn btn-danger btn-sm" style="display: none;">Salir</button>
       </div>
     </div>
@@ -113,6 +110,7 @@
               <select id="adminStatusFilter" class="select">
                 <option value="ALL">Todos</option>
                 <option value="ACTIVO">ACTIVO</option>
+                <option value="POR_APROBAR">POR_APROBAR</option>
                 <option value="DESACTIVADO">DESACTIVADO</option>
                 <option value="VENCIDO_120D">VENCIDO_120D</option>
               </select>
@@ -187,7 +185,8 @@
         <div class="form-group">
           <label for="modalStatus">Estado de acceso</label>
           <select id="modalStatus" class="select">
-            <option value="ACTIVO">ACTIVO</option>
+            <option value="ACTIVO">ACTIVO (Entrega final)</option>
+            <option value="POR_APROBAR">POR_APROBAR (Con marca de agua)</option>
             <option value="DESACTIVADO">DESACTIVADO</option>
             <option value="VENCIDO_120D">VENCIDO_120D</option>
           </select>
@@ -214,7 +213,7 @@
         </div>
 
         <div class="form-group full">
-          <label for="modalDriveUrl">Enlace de Google Drive para esta carpeta (oculto en frontend)</label>
+          <label for="modalDriveUrl">Enlace directo de Google Drive</label>
           <input type="url" id="modalDriveUrl" class="input" />
         </div>
 
@@ -230,6 +229,15 @@
       </form>
     </div>
   </div>
+
+  <footer class="footer">
+    <div>Rodeo Studios · Acacías, Meta</div>
+    <div class="footer-links">
+      <a href="https://rodeo.lat" target="_blank" rel="noopener">rodeo.lat</a>
+      <a href="index.html">Portal Cliente</a>
+      <a href="https://rodeo.lat/terminos.html" target="_blank" rel="noopener">Términos y Política de Conservación</a>
+    </div>
+  </footer>
 
   <div id="toast" class="toast"></div>
   <script src="app.js"></script>

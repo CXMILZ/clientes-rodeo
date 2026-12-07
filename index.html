@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal de Clientes | Rodeo Studios</title>
-  <meta name="description" content="Consulta y descarga tus entregas audiovisuales, fotografías y piezas gráficas de Rodeo Studios." />
+  <title>Portal Cliente</title>
+  <meta name="description" content="Portal de entregas para clientes." />
   <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="assets/logo-rodeo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -15,16 +16,9 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a href="index.html" class="brand">
-        <div class="brand-mark">RS</div>
-        <div class="brand-text">
-          <strong>Rodeo Studios</strong>
-          <span>Portal Privado de Entregas</span>
-        </div>
+        <img src="assets/logo-rodeo.svg" alt="Rodeo Studios" class="brand-logo" />
+        <span class="brand-title">Portal Cliente</span>
       </a>
-      <div class="nav-actions">
-        <a href="https://rodeo.lat" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Ir a rodeo.lat</a>
-        <a href="admin.html" class="btn btn-secondary btn-sm">Admin</a>
-      </div>
     </div>
   </header>
 
@@ -33,8 +27,8 @@
     <section id="accessSection" class="container-narrow">
       <div class="hero-box">
         <div class="hero-head">
-          <span class="eyebrow">Entrega Digital Segura</span>
-          <h1>Accede a tus entregas</h1>
+          <span class="eyebrow">Entrega Digital</span>
+          <h1>Portal Cliente</h1>
           <p>Ingresa el número de tu código de cliente y la contraseña asignada.</p>
         </div>
 
@@ -89,7 +83,6 @@
         <div>
           <span class="badge badge-active" id="clientIdBadge">CLIENTE</span>
           <h2 id="clientDisplayName" style="font-size: 1.65rem; font-weight: 800; margin-top: 0.35rem;">Cliente</h2>
-          <p id="clientSubInfo" style="color: var(--text-secondary); font-size: 0.88rem;"></p>
         </div>
         <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
           <button type="button" id="btnChangeClient" class="btn btn-secondary btn-sm">Cerrar acceso</button>
@@ -111,14 +104,26 @@
         <div id="activeFolderActions" style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;"></div>
       </div>
 
+      <div id="activeFolderBanner"></div>
+      <div id="activeFolderTabs" class="category-tabs" style="display: none;"></div>
       <div id="activeFolderContent"></div>
     </section>
   </main>
 
-  <!-- LIGHTBOX VISTA PREVIA -->
+  <!-- LIGHTBOX GALERÍA DESLIZABLE -->
   <div id="lightboxModal" class="modal-backdrop">
-    <div class="lightbox-content">
-      <div id="lightboxMedia"></div>
+    <div id="lightboxContent" class="lightbox-content">
+      <div class="lightbox-top-hint">
+        <span id="lightboxHintText">Desliza para ver la siguiente</span>
+        <span id="lightboxCounter" style="color: var(--accent); font-weight: 800;"></span>
+      </div>
+
+      <div class="lightbox-stage">
+        <button type="button" id="lightboxPrevBtn" class="lightbox-nav-btn lightbox-prev" aria-label="Anterior">‹</button>
+        <div id="lightboxMediaBox" class="lightbox-media-box"></div>
+        <button type="button" id="lightboxNextBtn" class="lightbox-nav-btn lightbox-next" aria-label="Siguiente">›</button>
+      </div>
+
       <div style="margin-top: 0.9rem; display: flex; justify-content: center; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
         <span id="lightboxCaption" style="font-size: 0.85rem; color: var(--text-secondary);"></span>
         <a id="lightboxDownloadBtn" href="#" download class="btn btn-primary btn-sm" style="display: none;">Descargar original</a>
@@ -128,8 +133,12 @@
   </div>
 
   <footer class="footer">
-    Rodeo Studios · Acacías, Meta ·
-    <a href="https://rodeo.lat/terminos.html" target="_blank" rel="noopener">Términos y Política de Conservación</a>
+    <div>Rodeo Studios · Acacías, Meta</div>
+    <div class="footer-links">
+      <a href="https://rodeo.lat" target="_blank" rel="noopener">rodeo.lat</a>
+      <a href="https://rodeo.lat/terminos.html" target="_blank" rel="noopener">Términos y Política de Conservación</a>
+      <a href="admin.html">Admin</a>
+    </div>
   </footer>
 
   <div id="toast" class="toast"></div>
