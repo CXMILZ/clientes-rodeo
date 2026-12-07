@@ -41,6 +41,7 @@ html, body {
   line-height: 1.55;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 body {
@@ -54,6 +55,7 @@ body {
 main {
   flex: 1;
   width: 100%;
+  min-width: 0;
 }
 
 a {
@@ -63,6 +65,7 @@ a {
 
 button, input, select, textarea {
   font-family: inherit;
+  max-width: 100%;
 }
 
 /* --- NAVBAR --- */
@@ -89,6 +92,7 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 0.7rem;
+  min-width: 0;
 }
 
 .brand-logo {
@@ -132,6 +136,7 @@ button, input, select, textarea {
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   box-shadow: var(--shadow-lg);
+  min-width: 0;
 }
 
 .hero-box {
@@ -214,6 +219,7 @@ button, input, select, textarea {
 
 .prefix-field input {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: none;
   color: var(--text-primary);
@@ -228,6 +234,7 @@ button, input, select, textarea {
 
 .input, .select, .textarea {
   width: 100%;
+  min-width: 0;
   background: var(--bg-secondary);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
@@ -235,6 +242,10 @@ button, input, select, textarea {
   padding: 0.78rem 1rem;
   font-size: 0.94rem;
   transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.select {
+  text-overflow: ellipsis;
 }
 
 .input:focus, .select:focus, .textarea:focus {
@@ -253,6 +264,7 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  min-width: 0;
 }
 
 .form-group.full {
@@ -412,6 +424,7 @@ button, input, select, textarea {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 1.15rem 1.25rem;
+  min-width: 0;
 }
 
 .kpi-card .kpi-label {
@@ -424,6 +437,33 @@ button, input, select, textarea {
   font-size: 1.65rem;
   font-weight: 800;
   letter-spacing: -0.03em;
+}
+
+.admin-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.admin-sync-actions {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.toolbar-filter-group {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.toolbar-status-group {
+  flex: 0 1 190px;
+  min-width: 0;
 }
 
 /* --- CLIENT PORTAL GALLERY --- */
@@ -609,10 +649,17 @@ button, input, select, textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.toolbar-right {
+  flex: 0 1 auto;
 }
 
 .table-wrap {
   overflow-x: auto;
+  max-width: 100%;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
@@ -895,6 +942,34 @@ tr:hover td {
 
 /* Dos bloques por fila en celular para archivos y carpetas */
 @media (max-width: 640px) {
+  .container,
+  .container-narrow {
+    padding: 1.25rem 0.9rem 3rem;
+  }
+  .card {
+    padding: 1rem;
+  }
+  .kpi-grid {
+    gap: 0.65rem;
+  }
+  .kpi-card {
+    padding: 0.9rem;
+  }
+  .kpi-card .kpi-value {
+    font-size: 1.35rem;
+  }
+  .admin-sync-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .admin-sync-actions .btn {
+    width: 100%;
+    white-space: normal;
+  }
+  .toolbar-filter-group,
+  .toolbar-status-group {
+    flex: 1 1 100%;
+  }
   .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;

@@ -66,8 +66,8 @@
       </div>
 
       <!-- SINCRONIZACIÓN RAPIDA CON GITHUB + CLIENTE DE BD PRINCIPAL -->
-      <div class="card" style="margin-bottom: 1.5rem;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+      <div class="card admin-sync-card" style="margin-bottom: 1.5rem;">
+        <div class="admin-card-head">
           <div>
             <h2 style="font-size: 1.1rem; font-weight: 800;">Sincronizar carpetas desde GitHub</h2>
             <p style="font-size: 0.83rem; color: var(--text-secondary);">
@@ -90,7 +90,7 @@
             <input type="text" id="syncFolderNameInput" class="input" />
           </div>
 
-          <div class="form-group full" style="flex-direction: row; justify-content: flex-end; gap: 0.65rem;">
+          <div class="form-group full admin-sync-actions">
             <button type="button" id="btnRefreshAdmin" class="btn btn-secondary">Recargar</button>
             <button type="button" id="btnSyncGithub" class="btn btn-primary">Detectar subcarpetas en Repo</button>
           </div>
@@ -101,11 +101,11 @@
       <div class="card">
         <div class="toolbar">
           <div class="toolbar-left">
-            <div class="form-group" style="min-width: 240px;">
+            <div class="form-group toolbar-filter-group">
               <label for="adminSearchInput">Filtrar por cliente, ID o carpeta</label>
               <input type="text" id="adminSearchInput" class="input" />
             </div>
-            <div class="form-group" style="min-width: 190px;">
+            <div class="form-group toolbar-status-group">
               <label for="adminStatusFilter">Estado</label>
               <select id="adminStatusFilter" class="select">
                 <option value="ALL">Todos</option>
