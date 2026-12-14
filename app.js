@@ -2,7 +2,7 @@
    RODEO STUDIOS — PORTAL CLIENTE & ADMIN APP (clientes.rodeo.lat)
    ========================================================= */
 
-const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbyu_ydxe_W0ZK-whOFUujI96h6FbIXBmHKv-2am2IC068zLj0mQPLf2dHMG9o6dvCERTA/exec";
+const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbzjI7kSwyBRDIZy2P3eYZnZtpDvJtyeM_03LmllFGbt0dWaK5T1AIH3P1ZqmIDJOd8d/exec";
 
 const STORAGE_ADMIN_PIN = "rodeo_portal_admin_pin_v4";
 const STORAGE_CLIENT_SESSION = "rodeo_portal_client_session_v4";
