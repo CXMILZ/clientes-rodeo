@@ -6,7 +6,7 @@ const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbyu_ydxe_W0ZK-wh
 
 const STORAGE_ADMIN_PIN = "rodeo_portal_admin_pin_v4";
 const STORAGE_CLIENT_SESSION = "rodeo_portal_client_session_v4";
-const MAX_WEB_PHOTOS = 15;
+const MAX_WEB_PHOTOS = 150;
 const MAX_CHANGE_SELECTION = 3;
 
 let adminState = {
